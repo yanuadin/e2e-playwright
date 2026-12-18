@@ -1,6 +1,6 @@
 # Menambah / mengganti app target
 
-Satu config (`config/playwright.config.ts`) membaca **semua** setting dari `.env`. Untuk menambah app baru, tidak perlu membuat config baru — cukup tambahkan folder test, (opsional) global setup login, lalu isi `.env` untuk app tersebut.
+Satu config (`config/playwright.config.ts`) membaca **semua** setting dari `.env`. Untuk menambah app baru, tidak perlu membuat config baru — cukup generate folder test dengan `npm run new-app <app>`, (opsional) sesuaikan global setup login, lalu isi `.env` untuk app tersebut.
 
 Template siap copy: `templates/app/` (`seed.spec.ts.tpl`, `global-setup.ts.tpl`, berakhiran `.tpl` supaya tidak dibaca TypeScript).
 
@@ -10,9 +10,9 @@ Template siap copy: `templates/app/` (`seed.spec.ts.tpl`, `global-setup.ts.tpl`,
    - **Dev server lokal**: clone repo app sebagai sibling folder (`..\<folder-app>`), `node_modules` terpasang, ada npm script dev.
    - **URL eksternal (staging/CI)**: tidak perlu clone app; set `E2E_NO_WEBSERVER=1` dan `E2E_BASE_URL=https://staging...`.
 
-2. **Buat folder `tests/<app>/`**:
-   - `seed.spec.ts` — copy `templates/app/seed.spec.ts.tpl`, sesuaikan URL/assertion halaman awal.
-   - `global-setup.ts` (opsional, hanya jika app butuh login) — copy `templates/app/global-setup.ts.tpl`, sesuaikan selector login. File ini otomatis dideteksi config (`tests/<E2E_APP>/global-setup.ts`) dan menyimpan `tests/.auth/user.json`.
+2. **Buat folder `tests/<app>/`** — jalankan `npm run new-app <app>` (menyalin `templates/app/` → `tests/<app>/`), atau copy manual:
+   - `seed.spec.ts` — dari `templates/app/seed.spec.ts.tpl`, sesuaikan URL/assertion halaman awal.
+   - `global-setup.ts` (opsional, hanya jika app butuh login) — dari `templates/app/global-setup.ts.tpl`, sesuaikan selector login. File ini otomatis dideteksi config (`tests/<E2E_APP>/global-setup.ts`) dan menyimpan `tests/.auth/user.json`.
    - Test lain menyusul dari generator agent.
 
 3. **Isi `.env`** untuk app aktif:

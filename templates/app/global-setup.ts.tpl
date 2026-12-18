@@ -14,7 +14,7 @@ export default async function globalSetup() {
   const username = process.env.USERNAME_LOGIN?.trim();
   const password = process.env.PASSWORD_LOGIN;
   if (!username || !password) {
-    console.warn('[global-setup] USERNAME_LOGIN / PASSWORD_LOGIN belum diisi di .env.test; dilewati.');
+    console.warn('[global-setup] USERNAME_LOGIN / PASSWORD_LOGIN not set in .env.test; skipping login & storageState.');
     return;
   }
 

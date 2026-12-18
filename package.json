@@ -8,7 +8,8 @@
   "scripts": {
     "test": "node scripts/test-with-report.mjs",
     "test:only": "node scripts/test-with-report.mjs --no-report",
-    "report": "node scripts/generate-report.mjs"
+    "report": "node scripts/generate-report.mjs",
+    "new-app": "node scripts/new-app.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",

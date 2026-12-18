@@ -33,7 +33,7 @@ Never assume; do not run `test` or `test:only` until the user answers.
 - Seed test: `tests/<app>/seed.spec.ts` (plans must reference it as `**Seed:**`).
 - Auth: `tests/<app>/global-setup.ts` (auto-detected by the config) logs in once with `USERNAME_LOGIN`/`PASSWORD_LOGIN` and saves `tests/.auth/user.json` (gitignored). Seed/other tests reuse it via `storageState`.
 - Credentials are read from `.env.test` only — never hardcode or write real secrets into source/plans/specs.
-- Adding another app: `docs/adding-an-app.md` + templates in `templates/app/`.
+- Adding another app: run `npm run new-app <app>` (copies `templates/app/` → `tests/<app>/`), then follow `docs/adding-an-app.md`.
 
 ## Playwright Test Agents
 

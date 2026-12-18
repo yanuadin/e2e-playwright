@@ -2,7 +2,7 @@
 
 E2E testing workspace built on **Playwright Test** + **Playwright Test Agents** (planner / generator / healer). One config (`config/playwright.config.ts`) for every app; the **active target app is selected entirely via `.env`**.
 
-Targets currently in this repo: `br-online` (`tests/br-online/`) and `fro-mes` (`tests/fro-mes/`).
+Each target app gets its own test folder `tests/<app>/`, generated with `npm run new-app <app>` (see [Multi-app](#multi-app)).
 
 ---
 
@@ -13,6 +13,7 @@ Prerequisites: Node.js >= 20.12 (developed on Node 26), access to the target app
 ```bash
 npm ci
 npx playwright install chromium
+npm run new-app <app-id>            # generate tests/<app-id>/ from templates
 cp .env.example .env                # E2E_* + REPORT_* block for the active app
 cp .env.test.example .env.test      # USERNAME_LOGIN / PASSWORD_LOGIN
 ```
@@ -29,8 +30,8 @@ Just edit `.env` (and `.env.test` if the app needs login), then run again. No ne
 
 ```dotenv
 # .env
-E2E_APP=br-online                            # id -> tests/<app>/, test-results/<app>/, reports/<app>/
-E2E_APP_DIR=br-online/br-online-frontend-ts  # folder relative to the sibling root (..\)
+E2E_APP=<app-id>                             # id -> tests/<app>/, test-results/<app>/, reports/<app>/
+E2E_APP_DIR=<repo>/<frontend-folder>         # folder relative to the sibling root (..\)
 E2E_DEV_SCRIPT=dev                           # npm dev server script (dev | start | ...)
 E2E_PORT=3000
 E2E_BASE_URL=http://localhost:3000
@@ -64,7 +65,7 @@ USERNAME_LOGIN=
 PASSWORD_LOGIN=
 ```
 
-- If the app's backend needs a different URL, set it in that app's env (e.g. `VITE_API_BASE_URL`); for br-online the backend defaults to `http://localhost:3002`.
+- If the app's backend needs a different URL, set it in that app's env (e.g. `VITE_API_BASE_URL`).
 - If OpenCode is already open when `.env` changes, restart OpenCode so the MCP reloads the config.
 
 ---
@@ -81,8 +82,7 @@ e2e-playwright/
 ├─ config/
 │  └─ playwright.config.ts    # ONE config; all settings from .env
 ├─ tests/
-│  ├─ br-online/              # global-setup.ts, seed.spec.ts, login-smoke.spec.ts
-│  ├─ fro-mes/                # JS smoke test + fixtures
+│  ├─ <app>/                  # one folder per target app, via `npm run new-app <app>` (seed.spec.ts + global-setup.ts)
 │  ├─ .auth/                  # login storageState (gitignored, tests/.auth/user.json)
 │  └─ example-output.pdf      # example PDF report format (local only, NOT committed; contains internal PII)
 ├─ specs/                     # Markdown test plans produced by the planner
@@ -135,9 +135,9 @@ The active app's dev server is started automatically via `webServer` (`reuseExis
 
 ### 4. Auth & `.env.test`
 
-- `tests/<app>/global-setup.ts` (auto-detected; present for br-online) reads `USERNAME_LOGIN` / `PASSWORD_LOGIN` from `.env.test`, logs in once, and saves `tests/.auth/user.json` (cookies + localStorage). Empty credentials → warning, login skipped.
-- `tests/br-online/seed.spec.ts` uses `tests/.auth/user.json` → opens `/home`, asserts URL + heading; skipped when the state doesn't exist yet.
-- br-online: `POST /auth/login` → httpOnly refresh-token cookie; the sessionStorage access token is restored via `/auth/refresh` on boot. The local backend must run at `http://localhost:3002`.
+- `tests/<app>/global-setup.ts` (auto-detected; optional) reads `USERNAME_LOGIN` / `PASSWORD_LOGIN` from `.env.test`, logs in once, and saves `tests/.auth/user.json` (cookies + localStorage). Empty credentials → warning, login skipped.
+- `tests/<app>/seed.spec.ts` uses `tests/.auth/user.json` to open the app's landing page, asserting URL + heading; skipped when the state doesn't exist yet.
+- The login flow is app-specific — adjust the selectors in `tests/<app>/global-setup.ts` to match the target app.
 
 ### 5. PDF report (`reports/<app>/report.pdf`)
 
@@ -181,7 +181,13 @@ The active app's dev server is started automatically via `webServer` (`reuseExis
 
 ## Multi-app
 
-See [`docs/adding-an-app.md`](docs/adding-an-app.md) + the templates in `templates/app/`. In short: create `tests/<app>/`, (optionally) a login `global-setup.ts`, fill in `.env`, and run. The config stays one.
+Generate a folder for each target app:
+
+```bash
+npm run new-app <app-id>   # creates tests/<app-id>/ with seed.spec.ts + global-setup.ts
+```
+
+Then set `E2E_APP=<app-id>` (plus `E2E_APP_DIR`, `E2E_PORT`, `E2E_BASE_URL`) in `.env`, adjust the login selectors and landing URL in the generated files, and run. The config stays one. Full steps: [`docs/adding-an-app.md`](docs/adding-an-app.md).
 
 GitHub Actions CI: example in [`docs/ci.md`](docs/ci.md).
 
@@ -190,5 +196,5 @@ GitHub Actions CI: example in [`docs/ci.md`](docs/ci.md).
 - Local/staging only — **never production**.
 - Don't commit unless asked; never commit `.env`, `.env.test`, `tests/.auth/`, `reports/`, or `test-results/`.
 - `tests/example-output.pdf` contains internal data (emails/names/URLs) → `.gitignore`, don't push to a public repo.
-- The `AGENTS.md` in the `br-online-frontend-ts` repo is only a pointer to this repo.
+- App repos that consume this workspace only keep a small pointer `AGENTS.md` back to this repo.
 - `opencode mcp list` from this folder shows the `playwright` (global) + `playwright-test` (project) servers plus other global MCP servers.
