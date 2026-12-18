@@ -1,0 +1,11 @@
+{
+  "errorStatus": false,
+  "data": {
+    "userInfo": {
+      "name": "Mixing User",
+      "email": "mixing@gmail.com",
+      "role": "operator-mixing",
+      "permission": ["mixing"]
+    }
+  }
+}

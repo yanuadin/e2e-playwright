@@ -1,0 +1,9 @@
+node_modules/
+test-results/
+playwright-report/
+blob-report/
+reports/
+tests/.auth/
+.env
+.env.test
+tests/example-output.pdf

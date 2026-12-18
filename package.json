@@ -1,0 +1,17 @@
+{
+  "name": "e2e-playwright",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "test": "node scripts/test-with-report.mjs",
+    "test:only": "node scripts/test-with-report.mjs --no-report",
+    "report": "node scripts/generate-report.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12"
+  }
+}
