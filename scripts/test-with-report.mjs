@@ -10,6 +10,7 @@ if (!app) {
   process.exit(1);
 }
 const withReport = !process.argv.includes('--no-report');
+const formatArg = process.argv.find(a => a.startsWith('--format='));
 const config = path.join('config', 'playwright.config.ts');
 
 const isWindows = process.platform === 'win32';
@@ -21,5 +22,5 @@ const test = spawnSync('npx', ['playwright', 'test', '-c', config], {
   env: { ...process.env, E2E_REPORT: withReport ? 'on' : 'off' }
 });
 // Always generate the report, even when tests fail (failures are the Defects section).
-if (withReport) spawnSync('node', ['scripts/generate-report.mjs'], { cwd: ROOT, stdio: 'inherit' });
+if (withReport) spawnSync('node', ['scripts/generate-report.mjs', ...(formatArg ? [formatArg] : [])], { cwd: ROOT, stdio: 'inherit' });
 process.exit(test.status ?? 1);

@@ -39,6 +39,9 @@ E2E_NO_WEBSERVER=0                           # 1 = don't start a dev server, tes
 E2E_WEB_SERVER_COMMAND=                      # optional for non-Vite / non-npm-script apps
 E2E_VIDEO=true                               # false = disable video recording even in report mode
 
+# Report output: pdf | md | both (default pdf; --format=<x> overrides)
+REPORT_FORMAT=pdf
+
 # PDF report metadata (all optional, with fallbacks)
 REPORT_TITLE=Test Run Report
 REPORT_RUN_ID=
@@ -87,11 +90,11 @@ e2e-playwright/
 │  └─ example-output.pdf      # example PDF report format (local only, NOT committed; contains internal PII)
 ├─ specs/                     # Markdown test plans produced by the planner
 ├─ scripts/
-│  ├─ test-with-report.mjs    # test + PDF wrapper (unless --no-report)
-│  └─ generate-report.mjs     # JSON reporter + video → HTML → A4 landscape PDF
+│  ├─ test-with-report.mjs    # test + report wrapper (unless --no-report; --format=pdf|md|both)
+│  └─ generate-report.mjs     # JSON reporter + video → PDF (HTML) and/or Markdown
 ├─ templates/app/             # seed spec & global-setup templates for new apps
 ├─ docs/                      # adding-an-app.md, ci.md
-├─ reports/<app>/            # JSON + PDF output (gitignored)
+├─ reports/<app>/            # JSON + PDF/MD output (gitignored)
 ├─ test-results/<app>/        # video.webm & Playwright artifacts (gitignored)
 └─ .gitattributes, .editorconfig
 ```
@@ -116,9 +119,10 @@ requirement
   → planner  : write specs/<flow>.md             → STOP, show the summary, ask approval
   → (optional) main agent explores the UI with the playwright MCP following the spec
   → generator: write tests/<app>/<flow>/*.spec.ts (only approved plan sections)
-  → USER CONFIRMATION: PDF report (video recorded) or test-only?
-        ├─ yes → npm run test       (test + video + reports/<app>/report.pdf)
-        └─ no  → npm run test:only  (test only; video & JSON report off)
+  → USER CONFIRMATION (before executing the generated specs): which output?
+        ├─ PDF  → npm run test -- --format=pdf  (test + video + reports/<app>/report.pdf)
+        ├─ MD   → npm run test -- --format=md   (test + video + reports/<app>/report.md)
+        └─ no   → npm run test:only             (test only; video & JSON report off)
   → healer   : only for locator/timing failures
         └─ suspected app bug → STOP, report trace evidence, don't change assertions / test.fixme
 ```
@@ -128,8 +132,9 @@ requirement
 | Command | Result |
 |---|---|
 | `npm run test` | Test the active app + video + JSON reporter + `reports/<app>/report.pdf` |
-| `npm run test:only` | Test the active app only (`E2E_REPORT=off` → no video, no PDF) |
-| `npm run report` | Regenerate the PDF from `reports/<app>/results.json` |
+| `npm run test -- --format=md` | Same, but output `reports/<app>/report.md` (PDF skipped); `--format=both` writes both |
+| `npm run test:only` | Test the active app only (`E2E_REPORT=off` → no video, no report) |
+| `npm run report` | Regenerate the report from `reports/<app>/results.json` (`-- --format=md\|both` supported) |
 
 The active app's dev server is started automatically via `webServer` (`reuseExistingServer: true`) and shut down after the run. With `E2E_NO_WEBSERVER=1`, no dev server is started and the tests hit `E2E_BASE_URL` directly.
 
@@ -139,10 +144,11 @@ The active app's dev server is started automatically via `webServer` (`reuseExis
 - `tests/<app>/seed.spec.ts` uses `tests/.auth/user.json` to open the app's landing page, asserting URL + heading; skipped when the state doesn't exist yet.
 - The login flow is app-specific — adjust the selectors in `tests/<app>/global-setup.ts` to match the target app.
 
-### 5. PDF report (`reports/<app>/report.pdf`)
+### 5. Report — PDF or Markdown (`reports/<app>/report.pdf` / `report.md`)
 
+- Output format: `REPORT_FORMAT=pdf | md | both` in `.env` (default `pdf`), or per run `npm run test -- --format=md` / `npm run report -- --format=both`. `md` skips the PDF render (no Chromium needed); `report.md` carries the same sections as tables.
 - Source: `reports/<app>/results.json` + the `video` attachment (`test-results/<app>/<test-folder>/video.webm`).
-- Format mirrors `tests/example-output.pdf` (local, not committed): A4 landscape, two-column metadata, KPIs (Passing/Failure Rate, Completion, Schedule, Effectiveness, Execution time, Defects), Results bar, **Test case execution** (the **Evidence** column = video path, click `file:///...`), **Defects** (failed tests), **Blocked & skipped** (skipped tests), **Time per test case**, **Tester statistics**, and a "Generated on … / Page X" footer.
+- PDF format mirrors `tests/example-output.pdf` (local, not committed): A4 landscape, two-column metadata, KPIs (Passing/Failure Rate, Completion, Schedule, Effectiveness, Execution time, Defects), Results bar, **Test case execution** (the **Evidence** column = video path, click `file:///...`), **Defects** (failed tests), **Blocked & skipped** (skipped tests), **Time per test case**, **Tester statistics**, and a "Generated on … / Page X" footer.
 - Report metadata is read from the `REPORT_*` env vars in `.env`; **all optional** (empty → fallback):
 
 | Env var | Used for | Fallback when empty |

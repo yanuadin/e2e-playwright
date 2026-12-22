@@ -1,19 +1,20 @@
-// Builds a landscape A4 PDF test-run report from Playwright JSON results, modelled on
-// tests/example-output.pdf. Evidence column points to the recorded video (file path).
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+// Builds a test-run report from Playwright JSON results, modelled on tests/example-output.pdf.
+// Format: REPORT_FORMAT / --format=pdf|md|both (default pdf). Evidence points to the recorded video.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
 import { loadEnvFiles } from '../config/load-env.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 loadEnvFiles(ROOT);
-const app = process.argv[2] ?? process.env.E2E_APP?.trim();
+const app = process.argv.slice(2).find(a => !a.startsWith('--')) ?? process.env.E2E_APP?.trim();
 if (!app) {
   console.error('[report] E2E_APP belum diisi di .env');
   process.exit(1);
 }
 const resultsFile = path.join(ROOT, 'reports', app, 'results.json');
 const outputFile = path.join(ROOT, 'reports', app, 'report.pdf');
+const mdFile = path.join(ROOT, 'reports', app, 'report.md');
 
 const env = (name, fallback = '') => process.env[name]?.trim() || fallback;
 const C = {
@@ -35,6 +36,14 @@ const C = {
   testerEmail: env('REPORT_TESTER_EMAIL'),
   assignee: env('REPORT_ASSIGNEE') || env('REPORT_TESTER_NAME')
 };
+
+const formatArg = process.argv.find(a => a.startsWith('--format='))?.split('=')[1];
+const reportFormat = (formatArg ?? env('REPORT_FORMAT', 'pdf')).toLowerCase();
+if (!['pdf', 'md', 'both'].includes(reportFormat)) {
+  console.error(`[report] Unknown format "${reportFormat}" — use pdf | md | both`);
+  process.exit(1);
+}
+const formats = reportFormat === 'both' ? ['pdf', 'md'] : [reportFormat];
 
 if (!existsSync(resultsFile)) {
   console.error(`[report] Missing ${resultsFile} — run the tests first.`);
@@ -361,24 +370,116 @@ function failuresBySeverity(list) {
 
 mkdirSync(path.dirname(outputFile), { recursive: true });
 const generatedAt = fmtDate(new Date());
-const footer = `<div style="width:100%;font-size:7px;color:#94a3b8;padding:0 10mm;display:flex;justify-content:space-between;font-family:Segoe UI,Arial,sans-serif;">
+
+if (formats.includes('md')) {
+  const cell = v => String(v ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+  const table = (head, rows) =>
+    [`| ${head.join(' | ')} |`, `| ${head.map(() => '---').join(' | ')} |`, ...rows.map(r => `| ${r.map(cell).join(' | ')} |`)].join('\n');
+  const md = `# ${C.reportTitle}
+
+${runId} - ${C.runName}
+
+${table(['Field', 'Value'], [...metaLeft, ...metaRight])}
+
+## Summary
+
+${table(
+  ['Metric', 'Value', 'Detail'],
+  [
+    ['Passing Rate', `${passingRate}%`, `${passed.length} of ${countable} passed (${skipped.length} skipped not counted)`],
+    ['Failure Rate', `${failureRate}%`, `${failed.length} of ${countable} failed (${skipped.length} skipped not counted)`],
+    ['Completion', '100%', `${tests.length} of ${tests.length} test cases executed`],
+    ['Schedule', schedule, scheduleRange],
+    ['Effectiveness (avg per case)', fmtDur(avgMs), `median ${fmtDur(medianMs)} - ${casesPerHour} cases/hour`],
+    ['Execution time', fmtDur(totalActiveMs), 'Active time, pauses excluded'],
+    ['Defects', defects.length, defects.length ? failuresBySeverity(defects) : 'none']
+  ]
+)}
+
+## Results
+
+${tests.length} test cases in this run
+
+- Passed: ${passed.length} (${pct(passed.length, tests.length)}%)
+- Failed: ${failed.length} (${pct(failed.length, tests.length)}%)
+- Skipped: ${skipped.length} (${pct(skipped.length, tests.length)}%)
+
+## Test case execution
+
+${table(
+  ['Test ID', 'Task ID', 'Title', 'Priority', 'Status', 'Evidence', 'Start date', 'End date', 'Assignee'],
+  tests.map(t => [t.id, '-', t.title, t.priority, t.status, t.video, fmtDate(t.start), fmtDate(t.end), assignee])
+)}
+
+## Defects
+
+${
+  defects.length
+    ? table(['Key', 'Title', 'Severity', 'Status', 'Test case'], defects.map(d => [d.key, d.title, d.severity, d.status, d.testCase]))
+    : 'No defects recorded.'
+}
+
+## Blocked & skipped
+
+${
+  skipped.length
+    ? table(
+        ['Test case', 'Result', 'Blocked by scenario', 'Reason', 'Evidence', 'Tester'],
+        skipped.map(t => [t.id, 'Skipped', '-', t.skipReason, '-', testerName])
+      )
+    : 'No skipped test cases.'
+}
+
+## Time per test case
+
+Average ${fmtDur(avgMs)}, median ${fmtDur(medianMs)}. Time recorded to finish each executed test case (${tests.length} of ${tests.length} timed).
+
+${table(
+  ['Test case', 'Result', 'Start date', 'End date', 'Time / duration vs average', 'Tester'],
+  [...tests]
+    .sort((a, b) => b.duration - a.duration)
+    .map(t => {
+      const delta = avgMs > 0 ? Math.round(((t.duration - avgMs) / avgMs) * 100) : 0;
+      const label = t.status.charAt(0).toUpperCase() + t.status.slice(1);
+      return [`${t.id} - ${t.title}`, label, fmtDate(t.start), fmtDate(t.end), `${fmtDur(t.duration)} ${delta >= 0 ? '+' : ''}${delta}%`, testerName];
+    })
+)}
+
+## Tester statistics
+
+Execution time per tester against the run schedule. Execution time excludes pauses.
+
+${table(
+  ['Tester', 'Email', 'Progress', 'Passing', 'Failure', 'Defects', 'Execution time', 'Avg / case', 'Started', 'Finished', 'Schedule'],
+  [[testerName, testerEmail, `${tests.length}/${tests.length} (100%)`, `${passingRate}%`, `${failureRate}%`, defects.length, fmtDur(totalActiveMs), fmtDur(avgMs), fmtDate(runStart), fmtDate(runEnd), schedule]]
+)}
+
+Generated on ${generatedAt}
+`;
+  writeFileSync(mdFile, md);
+  console.log(`[report] Markdown generated: ${path.relative(ROOT, mdFile)} (${tests.length} test cases)`);
+}
+
+if (formats.includes('pdf')) {
+  const footer = `<div style="width:100%;font-size:7px;color:#94a3b8;padding:0 10mm;display:flex;justify-content:space-between;font-family:Segoe UI,Arial,sans-serif;">
   <span>Generated on ${generatedAt}</span><span>Page <span class="pageNumber"></span></span></div>`;
 
-const browser = await chromium.launch();
-try {
-  const page = await browser.newPage();
-  await page.setContent(html, { waitUntil: 'load' });
-  await page.pdf({
-    path: outputFile,
-    format: 'A4',
-    landscape: true,
-    printBackground: true,
-    displayHeaderFooter: true,
-    headerTemplate: '<span></span>',
-    footerTemplate: footer,
-    margin: { top: '10mm', bottom: '13mm', left: '10mm', right: '10mm' }
-  });
-} finally {
-  await browser.close();
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.setContent(html, { waitUntil: 'load' });
+    await page.pdf({
+      path: outputFile,
+      format: 'A4',
+      landscape: true,
+      printBackground: true,
+      displayHeaderFooter: true,
+      headerTemplate: '<span></span>',
+      footerTemplate: footer,
+      margin: { top: '10mm', bottom: '13mm', left: '10mm', right: '10mm' }
+    });
+  } finally {
+    await browser.close();
+  }
+  console.log(`[report] PDF generated: ${path.relative(ROOT, outputFile)} (${tests.length} test cases)`);
 }
-console.log(`[report] PDF generated: ${path.relative(ROOT, outputFile)} (${tests.length} test cases)`);

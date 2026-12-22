@@ -7,23 +7,26 @@ Central Playwright E2E workspace. One config (`config/playwright.config.ts`); th
 | What | Where |
 |---|---|
 | Active app | `.env` → `E2E_APP` (id), `E2E_APP_DIR`, `E2E_DEV_SCRIPT`, `E2E_PORT`, `E2E_BASE_URL`, `E2E_NO_WEBSERVER`, `E2E_WEB_SERVER_COMMAND`, `E2E_VIDEO` |
-| Report metadata | `.env` → `REPORT_TITLE`, `REPORT_RUN_ID`, `REPORT_RUN_NAME`, `REPORT_PRODUCT`, `REPORT_TEST_PLAN`, `REPORT_TEST_TYPE`, `REPORT_ENVIRONMENT`, `REPORT_BUILD_VERSION`, `REPORT_PLANNED_START`, `REPORT_DUE_DATE`, `REPORT_PRODUCT_MANAGER`, `REPORT_DEFAULT_PRIORITY`, `REPORT_DEFAULT_SEVERITY`, `REPORT_CREATOR_EMAIL`, `REPORT_TESTER_NAME`, `REPORT_TESTER_EMAIL`, `REPORT_ASSIGNEE` |
+| Report metadata | `.env` → `REPORT_TITLE`, `REPORT_RUN_ID`, `REPORT_RUN_NAME`, `REPORT_PRODUCT`, `REPORT_TEST_PLAN`, `REPORT_TEST_TYPE`, `REPORT_ENVIRONMENT`, `REPORT_BUILD_VERSION`, `REPORT_PLANNED_START`, `REPORT_DUE_DATE`, `REPORT_PRODUCT_MANAGER`, `REPORT_DEFAULT_PRIORITY`, `REPORT_DEFAULT_SEVERITY`, `REPORT_CREATOR_EMAIL`, `REPORT_TESTER_NAME`, `REPORT_TESTER_EMAIL`, `REPORT_ASSIGNEE`, `REPORT_FORMAT` (`pdf` \| `md` \| `both`, default `pdf`) |
 | Login credentials | `.env.test` → `USERNAME_LOGIN`, `PASSWORD_LOGIN` (gitignored) |
-| Test dir / output | `tests/<E2E_APP>/`, `test-results/<E2E_APP>/`, `reports/<E2E_APP>/results.json` + `reports/<E2E_APP>/report.pdf` |
+| Test dir / output | `tests/<E2E_APP>/`, `test-results/<E2E_APP>/`, `reports/<E2E_APP>/results.json` + `reports/<E2E_APP>/report.pdf` or `reports/<E2E_APP>/report.md` |
 
 | Command | Result |
 |---|---|
-| `npm run test` | Test + video + JSON reporter + `reports/<app>/report.pdf` |
-| `npm run test:only` | Test only (`E2E_REPORT=off` → no video, no PDF) |
-| `npm run report` | Regenerate PDF from `reports/<app>/results.json` |
+| `npm run test` | Test + video + JSON reporter + `reports/<app>/report.pdf` (or set `REPORT_FORMAT`) |
+| `npm run test -- --format=md` | Same as above, but output `reports/<app>/report.md` (PDF skipped) |
+| `npm run test:only` | Test only (`E2E_REPORT=off` → no video, no report) |
+| `npm run report` | Regenerate PDF from `reports/<app>/results.json` (`-- --format=md\|both` supported) |
 
 Switching app = edit `.env` (and `.env.test` credentials), then run again. Only one app runs at a time; no two dev servers are started together. If OpenCode was already open, restart it after changing `.env` so the MCP server reloads the config.
 
 ## Pre-run confirmation gate (mandatory)
 
-Before running any test, **ask the user** whether they want a PDF report or a test-only run, and wait for the answer:
-- **Test + PDF report** (records video as Evidence) → `npm run test`
-- **Test only, no PDF, no video** (quick verification) → `npm run test:only`
+Once the test specs are generated, **stop and ask the user** for confirmation before executing them, including which output they want, and wait for the answer:
+- **Test + PDF report** (records video as Evidence) → `npm run test -- --format=pdf` (or `REPORT_FORMAT=pdf`)
+- **Test + Markdown report** (records video as Evidence) → `npm run test -- --format=md` (or `REPORT_FORMAT=md`)
+- **Both** → `npm run test -- --format=both`
+- **Test only, no report, no video** (quick verification) → `npm run test:only`
 
 Never assume; do not run `test` or `test:only` until the user answers.
 
@@ -43,7 +46,7 @@ Workflow gates (do not skip):
 1. **Planner** → `specs/<flow>.md`; then STOP and show the plan summary, wait for user approval.
 2. Optional interactive review: main agent explores the UI with the generic `playwright` MCP following the plan (read-only evidence; never use it as test evidence).
 3. **Generator** → only approved plan sections, into `tests/<app>/<flow>/`.
-4. **Run** → ask the user PDF vs test-only first (see gate above), then run `npm run test` or `npm run test:only`; report results.
+4. **Run** → ask the user (confirm before execution): PDF report, Markdown report, or test-only (see gate above), then run `npm run test -- --format=pdf|md` or `npm run test:only`; report results and the output path.
 5. **Healer** only for locator/timing failures. If an app bug is suspected, STOP, report evidence from trace/snapshot, do not change assertions, and never use `test.fixme()` / `test.skip()` to hide failures without user approval.
 
 ## Quality rules
@@ -58,7 +61,7 @@ Workflow gates (do not skip):
 
 ## Report metadata conventions (required on generated tests)
 
-The PDF report (`scripts/generate-report.mjs`) derives metrics from the Playwright JSON reporter + tags/annotations:
+The report (PDF or Markdown, `scripts/generate-report.mjs`) derives metrics from the Playwright JSON reporter + tags/annotations:
 
 | Field | Source |
 |---|---|
