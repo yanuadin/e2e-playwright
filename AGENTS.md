@@ -46,8 +46,17 @@ Workflow gates (do not skip):
 1. **Planner** → `specs/<flow>.md`; then STOP and show the plan summary, wait for user approval.
 2. Optional interactive review: main agent explores the UI with the generic `playwright` MCP following the plan (read-only evidence; never use it as test evidence).
 3. **Generator** → only approved plan sections, into `tests/<app>/<flow>/`.
-4. **Run** → ask the user (confirm before execution): PDF report, Markdown report, or test-only (see gate above), then run `npm run test -- --format=pdf|md` or `npm run test:only`; report results and the output path.
-5. **Healer** only for locator/timing failures. If an app bug is suspected, STOP, report evidence from trace/snapshot, do not change assertions, and never use `test.fixme()` / `test.skip()` to hide failures without user approval.
+4. **Run** → ask the user (confirm before execution): PDF report, Markdown report, or test-only (see gate above), then run `npm run test -- --format=pdf|md` or `npm run test:only`; report results as-is (see Failure reporting gate), then STOP.
+5. **Healer** only for locator/timing failures, and only after the user approves the proposed fix. If an app bug is suspected, STOP, report evidence from trace/snapshot, do not change assertions, and never use `test.fixme()` / `test.skip()` to hide failures without user approval.
+
+## Failure reporting gate (mandatory)
+
+When a test run has failures, **do not fix anything** (tests, helpers, config, assertions, test data) before the user approves. Report as-is first, then STOP and wait. The report must contain:
+1. **Raw result** — pass/fail counts, each failed test name/ID, the actual error message + file:line, and attachment paths (video / `error-context.md` / report file).
+2. **Summary per failure** — suspected cause, classified as: **test issue** (locator/timing/test data) or **suspected app bug** (with trace/snapshot evidence). State which asserts verify app behavior.
+3. **Proposed solution per failure** — the exact change you would make, or a bug report for suspected app bugs (steps, expected vs actual, evidence).
+
+The user decides whether to fix a test, file a bug, or leave it failing — failures may reveal real bugs. Only apply fixes after the user explicitly approves them, then re-run and report again.
 
 ## Quality rules
 
